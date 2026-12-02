@@ -1,0 +1,8 @@
+// Allow the server dashboard (running as roberto) to start/stop Shelf.
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.systemd1.manage-units" &&
+      subject.user == "roberto" &&
+      action.lookup("unit") == "shelf.service") {
+    return polkit.Result.YES;
+  }
+});

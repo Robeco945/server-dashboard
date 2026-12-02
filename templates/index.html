@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <meta name="theme-color" content="#081018">
+  <title>{{ title }} — services</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div>
+        <p class="eyebrow">server dashboard</p>
+        <h1>{{ title }}</h1>
+        <p class="subtitle">{{ subtitle }} <span id="updated">updated {{ host.time }}</span></p>
+      </div>
+      <div class="top-actions">
+        <a class="button ghost" href="{{ url_for('static', filename='phone-qr.png') }}" target="_blank" rel="noreferrer">Phone QR</a>
+        <button id="refresh" class="button ghost" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <section id="host" class="stats" aria-label="Host stats">
+      <div class="stat"><span class="stat-label">CPU</span><strong class="stat-value">{{ host.cpu_text }}</strong><span class="stat-detail">{{ host.cpu_detail }}</span></div>
+      <div class="stat"><span class="stat-label">Memory</span><strong class="stat-value">{{ host.memory_text }}</strong><span class="stat-detail">{{ host.memory_detail }}</span></div>
+      <div class="stat"><span class="stat-label">Disk</span><strong class="stat-value">{{ host.disk_text }}</strong><span class="stat-detail">{{ host.disk_detail }}</span></div>
+      <div class="stat"><span class="stat-label">Load</span><strong class="stat-value">{{ host.load_text }}</strong><span class="stat-detail">{{ host.load_detail }}</span></div>
+      <div class="stat"><span class="stat-label">Uptime</span><strong class="stat-value">{{ host.uptime_text }}</strong><span class="stat-detail">{{ host.uptime_detail }}</span></div>
+      <div class="stat"><span class="stat-label">Docker</span><strong class="stat-value">{{ host.docker_text }}</strong><span class="stat-detail">{{ host.docker_detail }}</span></div>
+    </section>
+
+    <section id="cards" class="grid" aria-label="Services">
+      {% for s in services %}
+      <article class="card" data-status="{{ s.status }}">
+        <div class="card-head">
+          <div class="icon">{{ s.name[:1]|upper }}</div>
+          <div class="titles">
+            <h2>{{ s.name }}</h2>
+            <p>{{ s.description }}</p>
+          </div>
+          <div class="head-right">
+            <span class="badge {{ s.status_class }}">{{ s.status }}</span>
+            {% if s.toggle %}
+            <label class="switch" title="Start or stop {{ s.name }}">
+              <input type="checkbox" class="service-toggle" data-id="{{ s.id }}" {% if s.status in ['active','running'] %}checked{% endif %}>
+              <span class="slider"></span>
+            </label>
+            {% endif %}
+          </div>
+        </div>
+        <dl class="details">
+          <div class="detail"><dt>Health</dt><dd class="{{ s.health_class }}">{{ s.health_text }}</dd></div>
+          <div class="detail"><dt>Uptime</dt><dd>{{ s.uptime_text or "—" }}</dd></div>
+          <div class="detail"><dt>Memory</dt><dd>{{ s.memory_text }}</dd></div>
+          <div class="detail"><dt>CPU</dt><dd>{{ s.cpu_text }}</dd></div>
+          <div class="detail"><dt>PID</dt><dd>{{ s.pid_text }}</dd></div>
+          <div class="detail"><dt>Port</dt><dd>{{ s.port_text }}</dd></div>
+          <div class="detail"><dt>Type</dt><dd>{{ s.type }}</dd></div>
+        </dl>
+        <div class="actions">
+          {% if s.url %}
+          <a class="button" href="{{ s.url }}" target="_blank" rel="noreferrer">Open</a>
+          {% else %}
+          <span class="button disabled">No UI</span>
+          {% endif %}
+          <a class="button ghost" href="{{ url_for('logs', service_id=s.id) }}" target="_blank" rel="noreferrer">Logs</a>
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+  </main>
+
+  <script>
+    const REFRESH_SECONDS = {{ refresh_seconds }};
+    let ACTION_TOKEN = "{{ action_token }}";
+    const pendingActions = new Map();
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function stat(label, value, detail) {
+      const box = el("div", "stat");
+      box.append(el("span", "stat-label", label));
+      box.append(el("strong", "stat-value", value));
+      if (detail) box.append(el("span", "stat-detail", detail));
+      return box;
+    }
+
+    function renderHost(host) {
+      const hostBox = document.getElementById("host");
+      hostBox.replaceChildren(
+        stat("CPU", `${host.cpu_percent.toFixed(0)}%`, `${host.cpu_count} threads`),
+        stat("Memory", `${host.memory_percent.toFixed(0)}%`, `${host.memory_used_gb} / ${host.memory_total_gb} GB`),
+        stat("Disk", `${host.disk_percent.toFixed(0)}%`, `${host.disk_used_gb} / ${host.disk_total_gb} GB · root ${host.root_percent}%`),
+        stat("Load", host.load.join(" / "), "1 / 5 / 15 min"),
+        stat("Uptime", duration(host.uptime_seconds), `${host.process_count} processes`),
+        stat("Docker", host.docker_running === null ? "—" : host.docker_running, "running containers")
+      );
+      document.getElementById("updated").textContent = `updated ${host.time}`;
+    }
+
+    function duration(seconds) {
+      if (seconds === null || seconds === undefined) return "—";
+      seconds = Math.max(0, Math.floor(seconds));
+      const days = Math.floor(seconds / 86400);
+      const hours = Math.floor((seconds % 86400) / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = seconds % 60;
+      if (days) return `${days}d ${hours}h`;
+      if (hours) return `${hours}h ${minutes}m`;
+      if (minutes) return `${minutes}m ${secs}s`;
+      return `${secs}s`;
+    }
+
+    function statusClass(status) {
+      const value = String(status || "").toLowerCase();
+      if (["active", "running"].includes(value)) return "good";
+      if (["inactive", "failed", "dead", "exited"].includes(value)) return "bad";
+      if (["activating", "deactivating", "reloading"].includes(value)) return "warn";
+      return "muted";
+    }
+
+    function healthText(health) {
+      if (!health) return { text: "not checked", cls: "muted" };
+      if (health.ok) {
+        const auth = [401, 403].includes(health.code);
+        return {
+          text: auth ? `${health.code} · auth required` : `${health.code} · ${health.ms} ms`,
+          cls: auth ? "warn" : "good"
+        };
+      }
+      const code = health.code ? `${health.code} · ` : "";
+      return { text: `${code}down${health.error ? ` (${health.error})` : ""}`, cls: "bad" };
+    }
+
+    function detail(label, value, cls) {
+      const row = el("div", "detail");
+      row.append(el("dt", null, label));
+      row.append(el("dd", cls || null, value ?? "—"));
+      return row;
+    }
+
+    function serviceCard(service) {
+      const card = el("article", "card");
+      card.dataset.status = service.status || "unknown";
+
+      const head = el("div", "card-head");
+      head.append(el("div", "icon", (service.name || "?").slice(0, 1).toUpperCase()));
+
+      const titles = el("div", "titles");
+      titles.append(el("h2", null, service.name));
+      titles.append(el("p", null, service.description));
+      head.append(titles);
+
+      const headRight = el("div", "head-right");
+      headRight.append(el("span", `badge ${statusClass(service.status)}`, service.status || "unknown"));
+      if (service.toggle) {
+        const label = el("label", "switch");
+        label.title = `Start or stop ${service.name}`;
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.className = "service-toggle";
+        input.checked = pendingActions.has(service.id)
+          ? pendingActions.get(service.id) === "start"
+          : ["active", "running"].includes(String(service.status || "").toLowerCase());
+        input.disabled = pendingActions.has(service.id);
+        input.addEventListener("change", () => toggleService(service, input));
+        label.append(input, el("span", "slider"));
+        headRight.append(label);
+      }
+      head.append(headRight);
+      card.append(head);
+
+      const details = el("dl", "details");
+      const health = healthText(service.health);
+      details.append(detail("Health", health.text, health.cls));
+      details.append(detail("Uptime", service.uptime || duration(service.uptime_seconds)));
+      details.append(detail("Memory", service.memory_mb === null || service.memory_mb === undefined ? "—" : `${service.memory_mb} MB`));
+      details.append(detail("CPU", service.cpu_time));
+      details.append(detail("PID", service.pid));
+      details.append(detail("Port", service.port));
+      details.append(detail("Type", service.type));
+      card.append(details);
+
+      const actions = el("div", "actions");
+      if (service.url) {
+        const open = el("a", "button", "Open");
+        open.href = service.url;
+        open.target = "_blank";
+        open.rel = "noreferrer";
+        actions.append(open);
+      } else {
+        actions.append(el("span", "button disabled", "No UI"));
+      }
+      const logs = el("a", "button ghost", "Logs");
+      logs.href = `/logs/${encodeURIComponent(service.id)}`;
+      logs.target = "_blank";
+      logs.rel = "noreferrer";
+      actions.append(logs);
+      card.append(actions);
+
+      return card;
+    }
+
+    async function postServiceAction(serviceId, action) {
+      const send = async () => {
+        const response = await fetch(
+          `/api/service/${encodeURIComponent(serviceId)}/${action}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Dashboard-Token": ACTION_TOKEN
+            },
+            body: "{}"
+          }
+        );
+        return { response, data: await response.json() };
+      };
+      let result = await send();
+      if (result.response.status === 403 && result.data.error_code === "stale_action_token") {
+        if (await refresh()) result = await send();
+      }
+      return result;
+    }
+
+    async function toggleService(service, input) {
+      if (pendingActions.has(service.id)) return;
+      const action = input.checked ? "start" : "stop";
+      if (action === "stop" && !window.confirm(`Stop ${service.name}?`)) {
+        input.checked = true;
+        return;
+      }
+      pendingActions.set(service.id, action);
+      input.disabled = true;
+      try {
+        const { response, data } = await postServiceAction(service.id, action);
+        if (!response.ok || !data.ok) {
+          input.checked = !input.checked;
+          alert(data.message || data.error || `${action} failed`);
+        }
+      } catch (error) {
+        input.checked = !input.checked;
+        alert(`${action} failed: ${error}`);
+      } finally {
+        pendingActions.delete(service.id);
+        input.disabled = false;
+        await refresh();
+      }
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch("/api/status", { cache: "no-store" });
+        if (!response.ok) throw new Error(`Status request failed (${response.status})`);
+        const data = await response.json();
+        if (data.action_token) ACTION_TOKEN = data.action_token;
+        renderHost(data.host);
+        const cards = document.getElementById("cards");
+        cards.replaceChildren(...data.services.map(serviceCard));
+        return true;
+      } catch (error) {
+        const cards = document.getElementById("cards");
+        cards.replaceChildren(el("p", "loading", `Could not load status: ${error}`));
+        return false;
+      }
+    }
+
+    document.getElementById("refresh").addEventListener("click", refresh);
+    refresh();
+    setInterval(refresh, REFRESH_SECONDS * 1000);
+  </script>
+</body>
+</html>

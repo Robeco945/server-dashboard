@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <meta name="theme-color" content="#081018">
+  <title>{{ service.name }} — logs</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div>
+        <p class="eyebrow">logs</p>
+        <h1>{{ service.name }}</h1>
+        <p class="subtitle">{{ service.unit or service.container }}</p>
+      </div>
+      <a class="button ghost" href="/">Back</a>
+    </header>
+    {% if code != 0 %}
+      <p class="notice bad">Command exited with code {{ code }}.</p>
+    {% endif %}
+    <pre class="logs">{{ body }}</pre>
+  </main>
+</body>
+</html>
