@@ -8,7 +8,7 @@
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
   <link rel="manifest" href="{{ url_for('manifest') }}">
   <meta name="theme-color" content="#081018">
-  <title>{{ title }} — services</title>
+  <title>{{ title }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -17,7 +17,7 @@
       <div>
         <p class="eyebrow">server dashboard</p>
         <h1>{{ title }}</h1>
-        <p class="subtitle">{{ subtitle }} <span id="updated">updated {{ host.time }}</span></p>
+        <p class="subtitle">{{ subtitle }} <span id="updated"></span></p>
       </div>
       <div class="top-actions">
         <a class="button ghost" href="{{ url_for('static', filename='phone-qr.png') }}" target="_blank" rel="noreferrer">Phone QR</a>
@@ -25,13 +25,37 @@
       </div>
     </header>
 
-    <section id="host" class="stats" aria-label="Host stats">
-      <div class="stat"><span class="stat-label">CPU</span><strong class="stat-value">{{ host.cpu_text }}</strong><span class="stat-detail">{{ host.cpu_detail }}</span></div>
-      <div class="stat"><span class="stat-label">Memory</span><strong class="stat-value">{{ host.memory_text }}</strong><span class="stat-detail">{{ host.memory_detail }}</span></div>
-      <div class="stat"><span class="stat-label">Disk</span><strong class="stat-value">{{ host.disk_text }}</strong><span class="stat-detail">{{ host.disk_detail }}</span></div>
-      <div class="stat"><span class="stat-label">Load</span><strong class="stat-value">{{ host.load_text }}</strong><span class="stat-detail">{{ host.load_detail }}</span></div>
-      <div class="stat"><span class="stat-label">Uptime</span><strong class="stat-value">{{ host.uptime_text }}</strong><span class="stat-detail">{{ host.uptime_detail }}</span></div>
-      <div class="stat"><span class="stat-label">Docker</span><strong class="stat-value">{{ host.docker_text }}</strong><span class="stat-detail">{{ host.docker_detail }}</span></div>
+    <section class="hosts" aria-label="Hosts">
+      {% for h in hosts %}
+      <article class="host-card" data-host-id="{{ h.id }}">
+        <div class="card-head">
+          <div class="icon">{{ h.name[:1]|upper }}</div>
+          <div class="titles">
+            <h2>{{ h.name }} <span class="patch patch-{{ h.id }}">{{ h.patch }}</span></h2>
+            <p>{{ h.subtitle }}</p>
+          </div>
+          <div class="head-right">
+            <span class="badge {{ 'good' if h.online else 'bad' }}" id="badge-{{ h.id }}">{{ 'online' if h.online else 'offline' }}</span>
+          </div>
+        </div>
+        <section class="stats" id="host-{{ h.id }}">
+          <div class="stat"><span class="stat-label">CPU</span><strong class="stat-value">{{ h.cpu_percent if h.cpu_percent is not none else '—' }}%</strong><span class="stat-detail">{{ h.cpu_count }} threads</span></div>
+          <div class="stat"><span class="stat-label">Memory</span><strong class="stat-value">{{ h.mem_percent if h.mem_percent is not none else '—' }}%</strong><span class="stat-detail">{{ h.mem_used }} / {{ h.mem_total }} GB</span></div>
+          <div class="stat"><span class="stat-label">Disk</span><strong class="stat-value">{{ h.disk_percent if h.disk_percent is not none else '—' }}%</strong><span class="stat-detail">{{ h.disk_used }} / {{ h.disk_total }} GB</span></div>
+          <div class="stat"><span class="stat-label">Load</span><strong class="stat-value">{{ h.load_text }}</strong><span class="stat-detail">{{ h.load_detail }}</span></div>
+          <div class="stat"><span class="stat-label">Uptime</span><strong class="stat-value">{{ h.uptime_text }}</strong><span class="stat-detail">{{ h.process_count }} processes</span></div>
+          <div class="stat"><span class="stat-label">Heat</span><strong class="stat-value">{{ h.temps_text.split('\n')[0] }}</strong><span class="stat-detail">{{ h.temps_text.split('\n')[1:] | join('\n') }}</span></div>
+          <div class="stat"><span class="stat-label">Power</span><strong class="stat-value">{{ h.power_text.split('\n')[0] }}</strong><span class="stat-detail">{{ h.power_text.split('\n')[1:] | join('\n') }}</span></div>
+        </section>
+        <div class="topline" id="top-{{ h.id }}">{% if h.top %}<span class="top-label">TOP</span>{% for p in h.top[:3] %}<span class="top-chip">{{ p.name }} {{ p.pct }}%</span>{% endfor %}{% endif %}</div>
+        <section class="energy" id="energy-{{ h.id }}">
+          <div class="energy-head"><strong class="energy-value">{{ energy[h.id].projected_month_kwh }} kWh/mo</strong></div>
+          <div class="energy-detail">metered this month: {{ energy[h.id].this_month_kwh }} kWh{% if energy[h.id].avg_w %} · now ≈ {{ energy[h.id].avg_w }} W{% endif %}</div>
+          {% if energy[h.id].days %}<div class="energy-detail">max {{ energy[h.id].max_day_kwh }} kWh/day · {{ energy[h.id].range_text }}</div>{% endif %}
+          <div class="energy-spark">{{ energy[h.id].svg | safe }}</div>
+        </section>
+      </article>
+      {% endfor %}
     </section>
 
     <section id="cards" class="grid" aria-label="Services">
@@ -40,7 +64,7 @@
         <div class="card-head">
           <div class="icon">{{ s.name[:1]|upper }}</div>
           <div class="titles">
-            <h2>{{ s.name }}</h2>
+            <h2>{{ s.name }} <span class="patch patch-{{ s.host_id }}">{{ s.host_patch }}</span></h2>
             <p>{{ s.description }}</p>
           </div>
           <div class="head-right">
@@ -55,7 +79,7 @@
         </div>
         <dl class="details">
           <div class="detail"><dt>Health</dt><dd class="{{ s.health_class }}">{{ s.health_text }}</dd></div>
-          <div class="detail"><dt>Uptime</dt><dd>{{ s.uptime_text or "—" }}</dd></div>
+          <div class="detail"><dt>Uptime</dt><dd>{{ s.uptime_text or s.uptime or "—" }}</dd></div>
           <div class="detail"><dt>Memory</dt><dd>{{ s.memory_text }}</dd></div>
           <div class="detail"><dt>CPU</dt><dd>{{ s.cpu_text }}</dd></div>
           <div class="detail"><dt>PID</dt><dd>{{ s.pid_text }}</dd></div>
@@ -63,10 +87,15 @@
           <div class="detail"><dt>Type</dt><dd>{{ s.type }}</dd></div>
         </dl>
         <div class="actions">
-          {% if s.url %}
-          <a class="button" href="{{ s.url }}" target="_blank" rel="noreferrer">Open</a>
+          {% if s.local_url %}
+          <a class="button" href="{{ s.local_url }}" target="_blank" rel="noreferrer" title="{{ s.local_url }}">Local</a>
           {% else %}
-          <span class="button disabled">No UI</span>
+          <span class="button disabled" title="not reachable over LAN">Local</span>
+          {% endif %}
+          {% if s.tailnet_url %}
+          <a class="button ghost" href="{{ s.tailnet_url }}" target="_blank" rel="noreferrer" title="{{ s.tailnet_url }}">Tailnet</a>
+          {% else %}
+          <span class="button disabled">Tailnet</span>
           {% endif %}
           <a class="button ghost" href="{{ url_for('logs', service_id=s.id) }}" target="_blank" rel="noreferrer">Logs</a>
         </div>
@@ -77,8 +106,17 @@
 
   <script>
     const REFRESH_SECONDS = {{ refresh_seconds }};
+    window.addEventListener("error", ev => {
+      const u = document.getElementById("updated");
+      if (u) u.textContent = "JS ERROR: " + ev.message;
+    });
+    window.addEventListener("unhandledrejection", ev => {
+      const u = document.getElementById("updated");
+      if (u) u.textContent = "JS REJECT: " + (ev.reason && ev.reason.message || ev.reason);
+    });
     let ACTION_TOKEN = "{{ action_token }}";
     const pendingActions = new Map();
+    const HOST_IDS = {{ hosts | map(attribute='id') | list | tojson }};
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -87,25 +125,19 @@
       return node;
     }
 
-    function stat(label, value, detail) {
-      const box = el("div", "stat");
-      box.append(el("span", "stat-label", label));
-      box.append(el("strong", "stat-value", value));
-      if (detail) box.append(el("span", "stat-detail", detail));
-      return box;
+    function multiline(label, text) {
+      const lines = String(text || "—").split("\n");
+      return stat(label, lines[0], lines.slice(1).join("\n"));
     }
 
-    function renderHost(host) {
-      const hostBox = document.getElementById("host");
-      hostBox.replaceChildren(
-        stat("CPU", `${host.cpu_percent.toFixed(0)}%`, `${host.cpu_count} threads`),
-        stat("Memory", `${host.memory_percent.toFixed(0)}%`, `${host.memory_used_gb} / ${host.memory_total_gb} GB`),
-        stat("Disk", `${host.disk_percent.toFixed(0)}%`, `${host.disk_used_gb} / ${host.disk_total_gb} GB · root ${host.root_percent}%`),
-        stat("Load", host.load.join(" / "), "1 / 5 / 15 min"),
-        stat("Uptime", duration(host.uptime_seconds), `${host.process_count} processes`),
-        stat("Docker", host.docker_running === null ? "—" : host.docker_running, "running containers")
-      );
-      document.getElementById("updated").textContent = `updated ${host.time}`;
+    function stat(label, value, detail, cls) {
+      const box = el("div", "stat");
+      box.append(el("span", "stat-label", label));
+      const strong = el("strong", "stat-value", value);
+      if (cls) strong.classList.add(cls);
+      box.append(strong);
+      if (detail) box.append(el("span", "stat-detail", detail));
+      return box;
     }
 
     function duration(seconds) {
@@ -119,6 +151,98 @@
       if (hours) return `${hours}h ${minutes}m`;
       if (minutes) return `${minutes}m ${secs}s`;
       return `${secs}s`;
+    }
+
+    function num(v, digits = 0, suffix = "") {
+      return (v === null || v === undefined) ? "—" : `${Number(v).toFixed(digits)}${suffix}`;
+    }
+
+    function renderHost(h) {
+      const box = document.getElementById(`host-${h.id}`);
+      if (!box) return;
+      const badge = document.getElementById(`badge-${h.id}`);
+      if (badge) {
+        badge.textContent = h.online ? "online" : "offline";
+        badge.className = `badge ${h.online ? "good" : "bad"}`;
+      }
+      if (!h.online) {
+        box.replaceChildren(stat("status", "offline", h.error || "no response", "warn"));
+        return;
+      }
+      const top = (h.top || []).map(p => `${p.name} ${p.pct}%`);
+      box.replaceChildren(
+        stat("CPU", num(h.cpu_percent, 0, "%"), `${h.cpu_count} threads`),
+        stat("Memory", num(h.mem_percent, 0, "%"), `${num(h.mem_used, 1)} / ${num(h.mem_total, 1)} GB`),
+        stat("Disk", num(h.disk_percent, 0, "%"), `${num(h.disk_used, 0)} / ${num(h.disk_total, 0)} GB`),
+        stat("Load", (h.load || [])[0] ?? "—", `5m ${(h.load||[])[1] ?? "—"} · 15m ${(h.load||[])[2] ?? "—"}`),
+        stat("Uptime", duration(h.uptime_seconds), `${h.process_count ?? "—"} processes`),
+        multiline("Heat", h.temps_text),
+        multiline("Power", h.power_text)
+      );
+      const strip = document.getElementById(`top-${h.id}`);
+      if (strip) {
+        strip.replaceChildren();
+        if (top.length) {
+          strip.append(el("span", "top-label", "TOP"));
+          top.slice(0, 3).forEach(t => strip.append(el("span", "top-chip", t)));
+        }
+      }
+    }
+
+    function renderEnergy(id, e) {
+      const box = document.getElementById(`energy-${id}`);
+      if (!box || !e) return;
+      const month = e.this_month_kwh ?? 0;
+      const proj = e.projected_month_kwh ?? 0;
+      const head = el("div", "energy-head");
+      head.append(el("strong", "energy-value", `${proj.toFixed(1)} kWh/mo`));
+      const sub = el("span", "energy-detail", `metered this month: ${month.toFixed(2)} kWh`);
+      box.replaceChildren(head, sub);
+      if (e.avg_w) {
+        box.append(el("div", "energy-detail", `now ≈ ${e.avg_w} W`));
+      }
+      if (e.days && Object.keys(e.days).length) {
+        box.append(el("div", "energy-detail",
+          `max ${(e.max_day_kwh ?? 0).toFixed(2)} kWh/day · ${e.range_text || ""}`));
+      }
+      const spark = document.createElement("div");
+      spark.className = "energy-spark";
+      spark.innerHTML = sparkSVG(e.days || {});
+      box.append(spark);
+    }
+
+    function sparkSVG(days) {
+      const W = 640, H = 96, padL = 4, padR = 4, padT = 8, padB = 2;
+      const plotW = W - padL - padR, plotH = H - padT - padB, baseY = H - padB;
+      const base = `<line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="rgba(255,255,255,0.08)"/>`;
+      const keys = Object.keys(days);
+      if (!keys.length) {
+        return `<svg viewBox="0 0 ${W} ${H}" class="energy-chart" preserveAspectRatio="none">${base}`
+          + `<text x="6" y="${H / 2}" fill="#7d8794" font-size="12">no history yet</text></svg>`;
+      }
+      const vals = keys.map(k => days[k]);
+      const max = Math.max(...vals, 1e-6) * 1.15;
+      const n = vals.length;
+      const yOf = v => baseY - Math.max(0, plotH * (v / max));
+      let parts = base;
+      if (n <= 7) {
+        const slot = plotW / n;
+        const bw = Math.max(10, Math.min(46, slot * 0.55));
+        vals.forEach((v, i) => {
+          const cx = padL + slot * (i + 0.5);
+          const y = yOf(v);
+          const h = Math.max(v > 0 ? 2 : 0, baseY - y);
+          parts += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${(baseY - h).toFixed(1)}" `
+            + `width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="#4a90d9" fill-opacity="0.55"/>`;
+        });
+      } else {
+        const xAt = i => padL + plotW * i / (n - 1);
+        const pts = vals.map((v, i) => `${xAt(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+        const area = `${padL},${baseY} ${pts} ${xAt(n - 1).toFixed(1)},${baseY}`;
+        parts += `<polygon points="${area}" fill="#3a7bc0" fill-opacity="0.35"/>`
+          + `<polyline points="${pts}" fill="none" stroke="#5aa2e8" stroke-width="2" stroke-linejoin="round"/>`;
+      }
+      return `<svg viewBox="0 0 ${W} ${H}" class="energy-chart" preserveAspectRatio="none">${parts}</svg>`;
     }
 
     function statusClass(status) {
@@ -152,20 +276,20 @@
     function serviceCard(service) {
       const card = el("article", "card");
       card.dataset.status = service.status || "unknown";
-
       const head = el("div", "card-head");
       head.append(el("div", "icon", (service.name || "?").slice(0, 1).toUpperCase()));
-
       const titles = el("div", "titles");
-      titles.append(el("h2", null, service.name));
+      const nameLine = el("h2", null, service.name);
+      if (service.host_patch) {
+        nameLine.append(" ", el("span", `patch patch-${service.host_id || "unknown"}`, service.host_patch));
+      }
+      titles.append(nameLine);
       titles.append(el("p", null, service.description));
       head.append(titles);
-
       const headRight = el("div", "head-right");
       headRight.append(el("span", `badge ${statusClass(service.status)}`, service.status || "unknown"));
       if (service.toggle) {
         const label = el("label", "switch");
-        label.title = `Start or stop ${service.name}`;
         const input = document.createElement("input");
         input.type = "checkbox";
         input.className = "service-toggle";
@@ -179,7 +303,6 @@
       }
       head.append(headRight);
       card.append(head);
-
       const details = el("dl", "details");
       const health = healthText(service.health);
       details.append(detail("Health", health.text, health.cls));
@@ -190,16 +313,28 @@
       details.append(detail("Port", service.port));
       details.append(detail("Type", service.type));
       card.append(details);
-
       const actions = el("div", "actions");
-      if (service.url) {
-        const open = el("a", "button", "Open");
-        open.href = service.url;
-        open.target = "_blank";
-        open.rel = "noreferrer";
-        actions.append(open);
+      if (service.local_url) {
+        const local = el("a", "button", "Local");
+        local.href = service.local_url;
+        local.title = service.local_url;
+        local.target = "_blank";
+        local.rel = "noreferrer";
+        actions.append(local);
       } else {
-        actions.append(el("span", "button disabled", "No UI"));
+        const noLocal = el("span", "button disabled", "Local");
+        noLocal.title = "not reachable over LAN";
+        actions.append(noLocal);
+      }
+      if (service.tailnet_url) {
+        const ts = el("a", "button ghost", "Tailnet");
+        ts.href = service.tailnet_url;
+        ts.title = service.tailnet_url;
+        ts.target = "_blank";
+        ts.rel = "noreferrer";
+        actions.append(ts);
+      } else {
+        actions.append(el("span", "button disabled", "Tailnet"));
       }
       const logs = el("a", "button ghost", "Logs");
       logs.href = `/logs/${encodeURIComponent(service.id)}`;
@@ -207,23 +342,16 @@
       logs.rel = "noreferrer";
       actions.append(logs);
       card.append(actions);
-
       return card;
     }
 
     async function postServiceAction(serviceId, action) {
       const send = async () => {
-        const response = await fetch(
-          `/api/service/${encodeURIComponent(serviceId)}/${action}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-Dashboard-Token": ACTION_TOKEN
-            },
-            body: "{}"
-          }
-        );
+        const response = await fetch(`/api/service/${encodeURIComponent(serviceId)}/${action}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Dashboard-Token": ACTION_TOKEN },
+          body: "{}"
+        });
         return { response, data: await response.json() };
       };
       let result = await send();
@@ -264,13 +392,16 @@
         if (!response.ok) throw new Error(`Status request failed (${response.status})`);
         const data = await response.json();
         if (data.action_token) ACTION_TOKEN = data.action_token;
-        renderHost(data.host);
-        const cards = document.getElementById("cards");
-        cards.replaceChildren(...data.services.map(serviceCard));
+        window.__lastEnergy = data.energy || {};
+        (data.hosts || []).forEach(h => {
+          renderHost(h);
+          renderEnergy(h.id, (data.energy || {})[h.id]);
+        });
+        document.getElementById("cards").replaceChildren(...data.services.map(serviceCard));
+        document.getElementById("updated").textContent = `updated ${new Date().toLocaleTimeString()}`;
         return true;
       } catch (error) {
-        const cards = document.getElementById("cards");
-        cards.replaceChildren(el("p", "loading", `Could not load status: ${error}`));
+        document.getElementById("updated").textContent = `error: ${error}`;
         return false;
       }
     }

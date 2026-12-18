@@ -1,11 +1,14 @@
 {
-  "name": "Laptop — Services",
-  "short_name": "Laptop",
-  "description": "Service dashboard for roberto-nitro",
+  "name": "Servers",
+  "short_name": "Servers",
+  "description": "Desktop + laptop service dashboard, temps and power",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "background_color": "#081018",
   "theme_color": "#081018",
   "icons": [
