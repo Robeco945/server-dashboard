@@ -1,26 +1,87 @@
-title: My Server
-subtitle: laptop
+# Example configuration — copy to services.yaml (git-ignored) and edit.
+# Placeholders: replace <user>, <desktop>, <laptop> and <tailnet>.
+
+title: My Servers
+subtitle: desktop + laptop
 refresh_seconds: 5
-disk_path: /
+# service_cache_seconds: 12   # stale-while-revalidate window for service cards
+
+# Power accounting -----------------------------------------------------------
+# The power model estimates wall draw per host:
+#   wall_w = (cpu_w + gpu_w + extra_w) / psu_efficiency
+# cpu_w comes from the RAPL energy counter, gpu_w from the amdgpu hwmon sensor,
+# and extra_w is a fixed estimate for board/RAM/drives/fans. Battery-only
+# periods are not counted toward wall energy.
+power:
+  price_per_kwh: 0.12   # electricity price in EUR per kWh
+  extra_w: 35           # default non-CPU/GPU estimate
+  psu_efficiency: 0.90  # AC/DC conversion efficiency (0.90 = 90%)
+  sample_seconds: 30    # energy sampling and CSV recording interval
+
+hosts:
+  # The dashboard runs on this machine (no SSH needed).
+  - id: desktop
+    name: Desktop
+    subtitle: main machine
+    patch: main
+    local: true
+    disk_path: /
+    extra_w: 35
+    psu_efficiency: 0.90
+
+  # Remote host: probe.py is piped over SSH; needs key-based SSH login
+  # (BatchMode=yes) and python3 on the remote machine.
+  - id: laptop
+    name: Laptop server
+    subtitle: media and services
+    patch: media
+    ssh: "<user>@<laptop>"
+    disk_path: "/home/<user>/storage"
+    extra_w: 12
+    psu_efficiency: 0.88
+
+# Default host for services that do not set `host:` themselves.
+services_host: laptop
+
 services:
+  # systemd unit on the laptop (system unit, controlled over SSH).
   - id: shelf
     name: Shelf
     description: Self-hosted ebook reader
     type: systemd
     unit: shelf.service
     user_unit: false
-    url: http://192.168.1.20:8000
-    health: http://127.0.0.1:8000/
-    port: 8000
-    icon: book
-    toggle: true
+    companions: []          # extra units toggled together with this one
+    url: "http://<laptop>.lan:5000"                  # legacy alias for local_url
+    tailnet_url: "https://<laptop>.<tailnet>.ts.net:5000"
+    health: "http://127.0.0.1:5000/"                 # checked on the host itself
+    port: 5000
+    icon: book              # optional metadata (cards show name initial)
+    toggle: true            # set false to hide the start/stop switch
+
+  # Docker container on the laptop.
   - id: jellyfin
     name: Jellyfin
     description: Movies and TV from the media library
     type: docker
     container: jellyfin
-    url: http://192.168.1.20:8096
-    health: http://127.0.0.1:8096/System/Info/Public
+    local_url: "http://<laptop>.lan:8096"
+    tailnet_url: "https://<laptop>.<tailnet>.ts.net:8096"
+    health: "http://127.0.0.1:8096/System/Info/Public"
     port: 8096
     icon: film
+    toggle: true
+
+  # systemd --user unit on the desktop.
+  - id: example-app
+    name: Example App
+    description: A user service running on the desktop
+    host: desktop
+    type: systemd
+    unit: example-app.service
+    user_unit: true
+    local_url: "http://<desktop>.lan:8080"
+    tailnet_url: "https://<desktop>.<tailnet>.ts.net:8080"
+    health: "http://127.0.0.1:8080/"
+    port: 8080
     toggle: true
