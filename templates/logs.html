@@ -21,10 +21,14 @@
       </div>
       <a class="button ghost" href="/">Back</a>
     </header>
-    {% if code != 0 %}
+    {% if code and code != 0 %}
       <p class="notice bad">Command exited with code {{ code }}.</p>
     {% endif %}
-    <pre class="logs">{{ body }}</pre>
+    {% if body %}
+      <pre class="logs">{{ body }}</pre>
+    {% else %}
+      <p class="notice">No log output.</p>
+    {% endif %}
   </main>
 </body>
 </html>

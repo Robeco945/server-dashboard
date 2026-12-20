@@ -472,6 +472,12 @@ h1 {
 .host-card .stats > .stat:nth-child(7) { grid-column: span 2; }
 .host-card .stats > .stat:nth-child(8) { grid-column: 1 / -1; }
 .host-card .stat-detail { white-space: pre-line; line-height: 1.45; }
+@media (max-width: 1100px) {
+  .host-card .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .host-card .stats > .stat:nth-child(5) { grid-column: span 2; }
+  .host-card .stats > .stat:nth-child(6),
+  .host-card .stats > .stat:nth-child(7) { grid-column: auto; }
+}
 .energy { margin-top: .9rem; border-top: 1px solid var(--line, #1d2a38); padding-top: .7rem; }
 .energy-head { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
 .energy-value { font-size: 1.35rem; font-weight: 700; }

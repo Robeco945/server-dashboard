@@ -759,8 +759,8 @@ def logs(service_id: str):
                               service.get("container", "")], timeout=15, host=host)
         body = out or err
     else:
-        body = "unsupported service type"
-    return render_template("logs.html", service=service, logs=body,
+        code, body = 1, "unsupported service type"
+    return render_template("logs.html", service=service, body=body, code=code,
                            title=CONFIG.get("title", "Servers"))
 
 
